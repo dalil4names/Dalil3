@@ -607,6 +607,26 @@ body{line-height:1.6}
 .sbox input:focus,.mbox:focus-within{animation:none;border-color:#c79c4d;box-shadow:0 0 0 3px #d8b46a40,0 0 26px #d8b46a66}
 @keyframes sglow{0%,100%{border-color:#d8c58f;box-shadow:0 0 0 0 #d8b46a00,0 0 10px #d8b46a33}50%{border-color:#c79c4d;box-shadow:0 0 0 4px #d8b46a1f,0 0 22px #d8b46a66}}
 @media (prefers-reduced-motion:reduce){.sbox input,.mbox{animation:none;box-shadow:0 0 14px #d8b46a44}}
+
+/* ===== home fits one screen (no scrolling) ===== */
+html:has(#home.on),html:has(#home.on) body{overflow:hidden;height:100%;overscroll-behavior:none}
+.app:has(#home.on){padding-bottom:0}
+#home.on{display:flex;flex-direction:column;height:calc(100dvh - max(18px,env(safe-area-inset-top)));overflow:visible}
+#home .hbanner{flex:0 1 auto;min-height:0;align-self:stretch;width:auto;display:flex;flex-direction:column;align-items:center;margin-bottom:12px!important;padding-bottom:12px!important}
+#home .logo{flex:1 1 auto;min-height:0;width:auto;max-width:100%;margin:0 auto;display:flex;justify-content:center}
+#home .logo img{width:auto;max-width:100%;height:auto;max-height:clamp(110px,31dvh,300px);min-height:0;object-fit:contain}
+#home .big{flex:0 0 auto;padding:11px 16px;margin-bottom:9px;border-radius:20px}
+#home .big .ic{width:50px;height:50px}
+#home .big .ic svg{width:24px;height:24px}
+#home .big b{font-size:17.5px;margin-bottom:1px}
+#home .big small{font-size:13px;display:block}
+#home .foot{margin-top:2px;font-size:12px;line-height:1.5}
+#home .emptyhint{padding:10px 14px;margin:0}
+#home .emptyhint b{font-size:14px}
+#home .emptyhint span{font-size:12px;margin:2px 0 6px;display:block}
+#home .emptyhint .btn2{padding:8px 14px;font-size:14px;min-height:0}
+#home .orn.sm{display:none}
+#home .ver{margin:auto 0 max(6px,env(safe-area-inset-bottom));padding-top:2px;flex:0 0 auto;font-size:11px}
 </style>
 <meta name="app-version" content="6.3">
 <link rel="manifest" href="manifest.json?v=2">
