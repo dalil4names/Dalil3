@@ -627,6 +627,20 @@ html:has(#home.on),html:has(#home.on) body{overflow:hidden;height:100%;overscrol
 #home .emptyhint .btn2{padding:8px 14px;font-size:14px;min-height:0}
 #home .orn.sm{display:none}
 #home .ver{margin:auto 0 max(6px,env(safe-area-inset-bottom));padding-top:2px;flex:0 0 auto;font-size:11px}
+
+.exdl{display:flex;justify-content:space-between;align-items:center;margin:14px 4px 6px;font-weight:800;color:var(--g);font-size:14px}
+.exdl em{font-style:normal;font-weight:400;color:var(--mut);font-size:12px}
+.exopt{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:12px 14px;margin-bottom:7px;background:#fff;border:1.5px solid var(--line);border-radius:16px}
+.exopt .cm-t{flex:1;min-width:0}
+.exopt b{display:block;font-size:16px}
+.exopt small{color:var(--mut);font-size:12.5px}
+.exopt .chk{width:24px;height:24px;border-radius:50%;border:2px solid #c3d0c8;flex:none;position:relative}
+.exopt.on{border-color:var(--deep);background:#eef6f2;box-shadow:0 0 0 2px #d8b46a55}
+.exopt.on .chk{background:var(--deep);border-color:var(--deep)}
+.exopt.on .chk::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #f4dfa6;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#exQ{flex-wrap:wrap}
+#exNames .empty{padding:14px;text-align:center;color:var(--mut);font-size:13.5px}
+.exunits{max-height:none!important;overflow:visible!important}
 </style>
 <meta name="app-version" content="6.3">
 <link rel="manifest" href="manifest.json?v=2">
@@ -730,9 +744,9 @@ html:has(#home.on),html:has(#home.on) body{overflow:hidden;height:100%;overscrol
 <div class="cm" id="ex"><div class="cm-sheet exs"><div class="handle"></div><h3>استخراج بيانات</h3>
 <div class="exbody">
 <div class="exlab"><i>1</i>اختر المستوى</div><div class="exlv" id="exLv"></div>
-<div class="exlab" id="exUL" hidden><i>2</i>اختر الوحدة (يمكن أكثر من واحدة)</div><div class="exunits" id="exUnits"></div>
+<div class="exlab" id="exUL" hidden><i>2</i>اختر الوحدة ثم الفرع الذي تحتها</div><div class="exunits" id="exUnits"></div>
 <div class="exlab" id="exNL" hidden><i>3</i>اختر الأسماء</div>
-<div class="cm-quick" id="exQ" hidden><button id="exAll">تحديد الكل</button><button id="exNone">إلغاء التحديد</button><span id="exCnt"></span></div>
+<div class="cm-quick" id="exQ" hidden><button id="exAll">تحديد هذه الأسماء</button><button id="exSub">تحديد كل ما تحته</button><button id="exNone">مسح التحديد</button><span id="exCnt"></span></div>
 <div class="exnames" id="exNames"></div>
 </div>
 <div class="cm-foot exfoot"><button class="cm-go ghost" id="exCopy">نسخ المعلومات</button><button class="cm-go" id="exXl">تصدير Excel</button></div></div></div>
@@ -1262,44 +1276,59 @@ $('#mXl').addEventListener('click',()=>openMulti('xlsx'));
 
 
 /* ---------- data extraction (tree) ---------- */
-const EX={n:null,units:new Set(),sel:new Set(),recs:[]};
-function exUnits(n){
-  const m=new Map();
-  DB.records.forEach(r=>{ const sq=levelSeq(r), j=sq.findIndex(s=>s.n===n); if(j<0)return; const k=sq.slice(0,j+1).map(s=>s.k).join('>');
-    if(!m.has(k))m.set(k,{k,v:sq[j].v,par:sq.slice(0,j).map(s=>s.v).reverse().join(' ‹ '),ids:[]}); m.get(k).ids.push(r); });
-  return [...m.values()].sort((a,b)=>a.v.localeCompare(b.v,'ar'));
-}
+const EX={n:null,path:[],sel:new Set(),cur:[],sub:[]};
+function exIx(){ if(EX._for!==DB.records){ EX._for=DB.records; EX._ix=DB.records.map(r=>{ const sq=levelSeq(r); return {r,sq,pre:sq.map((s,j)=>sq.slice(0,j+1).map(x=>x.k).join('>'))}; }); } return EX._ix; }
+function exOpts(items,pick){ const m=new Map(); items.forEach(it=>{ const o=pick(it); if(!o)return; if(!m.has(o.k))m.set(o.k,{k:o.k,v:o.v,n:o.n,par:o.par,c:0}); m.get(o.k).c++; }); return [...m.values()].sort((a,b)=>a.v.localeCompare(b.v,'ar')); }
+function exRoots(n){ return exOpts(exIx(),it=>{ const j=it.sq.findIndex(s=>s.n===n); return j<0?null:{k:it.pre[j],v:it.sq[j].v,n,par:it.sq.slice(0,j).map(s=>s.v).reverse().join(' ‹ ')}; }); }
+function exKids(K){ return exOpts(exIx(),it=>{ const j=it.pre.indexOf(K); return (j<0||j+1>=it.sq.length)?null:{k:it.pre[j+1],v:it.sq[j+1].v,n:it.sq[j+1].n,par:''}; }); }
 function exRender(){
   const lv=levelStats();
   $('#exLv').innerHTML=lv.length?lv.map(x=>'<button class="exchip'+(EX.n===x.n?' on':'')+'" data-n="'+x.n+'">المستوى '+x.n+'<small>'+x.c+'</small></button>').join(''):'<div class="empty">لا توجد مستويات في قاعدة البيانات</div>';
-  const has=EX.n!=null; $('#exUL').hidden=!has;
-  if(has){ EX.U=exUnits(EX.n); $('#exUnits').innerHTML=EX.U.map(u=>'<label class="cm-row"><input type="checkbox" data-u="'+esc(u.k)+'"'+(EX.units.has(u.k)?' checked':'')+'><span class="tick"></span><span class="cm-t"><b>'+esc(u.v)+'</b><small>'+(u.par?esc(u.par)+' · ':'')+u.ids.length+' اسم</small></span></label>').join(''); } else $('#exUnits').innerHTML='';
+  $('#exUL').hidden=EX.n==null; let html='';
+  if(EX.n!=null){
+    let opts=exRoots(EX.n);
+    for(let d=0;opts.length;d++){
+      const cur=EX.path[d];
+      html+='<div class="exdl"><span>المستوى '+Math.min(...opts.map(o=>o.n))+'</span><em>'+(cur?'اضغط على المحدَّد للإلغاء':'اختر واحداً')+'</em></div>'+
+        opts.map(o=>'<button class="exopt'+(o.k===cur?' on':'')+'" data-d="'+d+'" data-k="'+esc(o.k)+'"><span class="cm-t"><b>'+esc(o.v)+'</b><small>'+(o.par?esc(o.par)+' · ':'')+o.c+' اسم</small></span><i class="chk"></i></button>').join('');
+      if(cur==null)break; opts=exKids(cur);
+    }
+  }
+  $('#exUnits').innerHTML=html;
   exNames();
 }
 function exNames(){
-  const seen=new Set(); EX.recs=[]; if(EX.n!=null)(EX.U||[]).forEach(u=>{ if(EX.units.has(u.k))u.ids.forEach(r=>{ if(!seen.has(r.id)){seen.add(r.id);EX.recs.push(r)} }); });
-  [...EX.sel].forEach(id=>{ if(!seen.has(id))EX.sel.delete(id); });
-  const on=EX.recs.length>0; $('#exNL').hidden=!on; $('#exQ').hidden=!on;
-  $('#exNames').innerHTML=EX.recs.map(r=>'<label class="cm-row"><input type="checkbox" data-id="'+esc(r.id)+'"'+(EX.sel.has(r.id)?' checked':'')+'><span class="tick"></span><span class="cm-t"><b>'+esc(r.name)+'</b><small>'+esc(r.job||'')+(r.job?' · ':'')+esc(r.id)+'</small></span></label>').join('');
+  const K=EX.path[EX.path.length-1]; EX.cur=[]; EX.sub=[];
+  if(K){ exIx().forEach(it=>{ const j=it.pre.indexOf(K); if(j<0)return; EX.sub.push(it.r); if(j===it.sq.length-1)EX.cur.push(it.r); }); }
+  $('#exNL').hidden=!K; $('#exQ').hidden=!K;
+  $('#exNL').innerHTML='<i>3</i>الأسماء التي لا يوجد لها مستوى أدنى ('+EX.cur.length+')';
+  $('#exNames').innerHTML=K?(EX.cur.length?EX.cur.map(r=>'<label class="cm-row"><input type="checkbox" data-id="'+esc(r.id)+'"'+(EX.sel.has(r.id)?' checked':'')+'><span class="tick"></span><span class="cm-t"><b>'+esc(r.name)+'</b><small>'+esc(r.job||'')+(r.job?' · ':'')+esc(r.id)+'</small></span></label>').join(''):'<div class="empty">لا توجد أسماء مباشرة في هذا الفرع — اختر فرعاً أدنى أو «تحديد كل ما تحته»</div>'):'';
   exCount();
 }
-function exCount(){ $('#exCnt').textContent=EX.sel.size?('المحدّد: '+EX.sel.size+' من '+EX.recs.length):''; const a=$('#exAll'); if(a)a.textContent=EX.recs.length&&EX.sel.size===EX.recs.length?'إلغاء التحديد':'تحديد الكل'; $('#exXl').textContent=EX.sel.size?'تصدير Excel ('+EX.sel.size+')':'تصدير Excel'; $('#exCopy').textContent=EX.sel.size?'نسخ المعلومات ('+EX.sel.size+')':'نسخ المعلومات'; }
-$('#exOpen').addEventListener('click',()=>{ EX.n=null; EX.units.clear(); EX.sel.clear(); exRender(); $('#ex').classList.add('on'); $('#ex .exbody').scrollTop=0; });
+function exCount(){
+  const allIn=(arr)=>arr.length&&arr.every(r=>EX.sel.has(r.id));
+  $('#exCnt').textContent=EX.sel.size?('المحدّد: '+EX.sel.size):'';
+  $('#exAll').textContent=allIn(EX.cur)?'إلغاء تحديد هذه الأسماء':'تحديد هذه الأسماء';
+  $('#exSub').textContent=allIn(EX.sub)?'إلغاء كل ما تحته':'تحديد كل ما تحته ('+EX.sub.length+')';
+  $('#exXl').textContent=EX.sel.size?'تصدير Excel ('+EX.sel.size+')':'تصدير Excel';
+  $('#exCopy').textContent=EX.sel.size?'نسخ المعلومات ('+EX.sel.size+')':'نسخ المعلومات';
+}
+$('#exOpen').addEventListener('click',()=>{ EX.n=null; EX.path=[]; EX.sel.clear(); exRender(); $('#ex').classList.add('on'); $('#ex .exbody').scrollTop=0; });
 $('#ex').addEventListener('click',e=>{
   if(e.target.id==='ex'){ $('#ex').classList.remove('on'); return; }
-  const c=e.target.closest('.exchip'); if(c){ EX.n=+c.dataset.n; EX.units.clear(); EX.sel.clear(); exRender(); return; }
-  if(e.target.id==='exAll'){ if(EX.sel.size===EX.recs.length)EX.sel.clear(); else EX.recs.forEach(r=>EX.sel.add(r.id)); exNames(); return; }
+  const c=e.target.closest('.exchip'); if(c){ EX.n=+c.dataset.n; EX.path=[]; exRender(); return; }
+  const o=e.target.closest('.exopt'); if(o){ const d=+o.dataset.d,k=o.dataset.k; EX.path=EX.path[d]===k?EX.path.slice(0,d):EX.path.slice(0,d).concat(k); exRender(); return; }
+  const tog=(arr)=>{ if(arr.length&&arr.every(r=>EX.sel.has(r.id)))arr.forEach(r=>EX.sel.delete(r.id)); else arr.forEach(r=>EX.sel.add(r.id)); exNames(); };
+  if(e.target.id==='exAll'){ tog(EX.cur); return; }
+  if(e.target.id==='exSub'){ tog(EX.sub); return; }
   if(e.target.id==='exNone'){ EX.sel.clear(); exNames(); return; }
 });
-$('#ex').addEventListener('change',e=>{
-  const i=e.target; if(i.dataset.u!==undefined){ i.checked?EX.units.add(i.dataset.u):EX.units.delete(i.dataset.u); exNames(); }
-  else if(i.dataset.id!==undefined){ i.checked?EX.sel.add(i.dataset.id):EX.sel.delete(i.dataset.id); exCount(); }
-});
+$('#ex').addEventListener('change',e=>{ const i=e.target; if(i.dataset.id!==undefined){ i.checked?EX.sel.add(i.dataset.id):EX.sel.delete(i.dataset.id); exCount(); } });
 function exGo(mode){
   if(!EX.sel.size){ toast('حدّد الأسماء المطلوبة أو اضغط تحديد الكل'); return; }
   if(mode==='copy'&&EX.sel.size>MAXSEL){ toast('لا يمكن النسخ لأكثر من '+MAXSEL+' أسماء — استخدم تصدير Excel'); return; }
   if(EX.sel.size>MAXXL){ toast('الحد الأقصى '+MAXXL+' اسم'); return; }
-  SEL=EX.recs.filter(r=>EX.sel.has(r.id)).map(r=>r.id); openMulti(mode); SEL=[];
+  SEL=DB.records.filter(r=>EX.sel.has(r.id)).map(r=>r.id); openMulti(mode); SEL=[];
 }
 $('#exCopy').addEventListener('click',()=>exGo('copy'));
 $('#exXl').addEventListener('click',()=>exGo('xlsx'));
